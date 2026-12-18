@@ -1,9 +1,12 @@
 const express = require("express");
+const mongoose = require("mongoose");
+
 const router = express.Router();
 
 const Room = require("../model/room");
 const Customer = require("../model/customer");
 const Booking = require("../model/booking");
+
 
 
 router.post("/rooms", async (req, res) => {
@@ -14,6 +17,7 @@ router.post("/rooms", async (req, res) => {
             message: "Room created successfully",
             room
         });
+
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
@@ -25,6 +29,7 @@ router.get("/rooms", async (req, res) => {
         const rooms = await Room.find();
 
         res.json(rooms);
+
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -33,6 +38,12 @@ router.get("/rooms", async (req, res) => {
 
 router.get("/rooms/:id", async (req, res) => {
     try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({
+                message: "Invalid room ID"
+            });
+        }
+
         const room = await Room.findById(req.params.id);
 
         if (!room) {
@@ -42,6 +53,7 @@ router.get("/rooms/:id", async (req, res) => {
         }
 
         res.json(room);
+
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
@@ -50,6 +62,12 @@ router.get("/rooms/:id", async (req, res) => {
 
 router.put("/rooms/:id", async (req, res) => {
     try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({
+                message: "Invalid room ID"
+            });
+        }
+
         const room = await Room.findByIdAndUpdate(
             req.params.id,
             req.body,
@@ -66,16 +84,25 @@ router.put("/rooms/:id", async (req, res) => {
             message: "Room updated successfully",
             room
         });
+
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
 });
 
+
+
 router.delete("/rooms/:id", async (req, res) => {
     try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({
+                message: "Invalid room ID"
+            });
+        }
+
         const booking = await Booking.findOne({
-            room: req.params.id,
-            status: "Confirmed"
+            roomId: req.params.id,
+            bookingStatus: "Confirmed"
         });
 
         if (booking) {
@@ -92,12 +119,14 @@ router.delete("/rooms/:id", async (req, res) => {
             });
         }
 
-        res.json({ message: "Room deleted successfully" });
+        res.json({
+            message: "Room deleted successfully"
+        });
+
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
 });
-
 
 
 router.post("/customers", async (req, res) => {
@@ -105,9 +134,10 @@ router.post("/customers", async (req, res) => {
         const customer = await Customer.create(req.body);
 
         res.status(201).json({
-            message: "Customer created successfully",
+            message: "Customer registered successfully",
             customer
         });
+
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
@@ -119,6 +149,7 @@ router.get("/customers", async (req, res) => {
         const customers = await Customer.find();
 
         res.json(customers);
+
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -127,6 +158,12 @@ router.get("/customers", async (req, res) => {
 
 router.get("/customers/:id", async (req, res) => {
     try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({
+                message: "Invalid customer ID"
+            });
+        }
+
         const customer = await Customer.findById(req.params.id);
 
         if (!customer) {
@@ -136,6 +173,7 @@ router.get("/customers/:id", async (req, res) => {
         }
 
         res.json(customer);
+
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
@@ -144,6 +182,12 @@ router.get("/customers/:id", async (req, res) => {
 
 router.put("/customers/:id", async (req, res) => {
     try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({
+                message: "Invalid customer ID"
+            });
+        }
+
         const customer = await Customer.findByIdAndUpdate(
             req.params.id,
             req.body,
@@ -160,6 +204,7 @@ router.put("/customers/:id", async (req, res) => {
             message: "Customer updated successfully",
             customer
         });
+
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
@@ -168,9 +213,15 @@ router.put("/customers/:id", async (req, res) => {
 
 router.delete("/customers/:id", async (req, res) => {
     try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({
+                message: "Invalid customer ID"
+            });
+        }
+
         const booking = await Booking.findOne({
-            customer: req.params.id,
-            status: "Confirmed"
+            customerId: req.params.id,
+            bookingStatus: "Confirmed"
         });
 
         if (booking) {
@@ -187,50 +238,53 @@ router.delete("/customers/:id", async (req, res) => {
             });
         }
 
-        res.json({ message: "Customer deleted successfully" });
+        res.json({
+            message: "Customer deleted successfully"
+        });
+
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
 });
 
 
-
-async function checkAvailability(roomId, checkIn, checkOut, bookingId = null) {
-    const query = {
-        room: roomId,
-        status: "Confirmed",
-        checkIn: { $lt: checkOut },
-        checkOut: { $gt: checkIn }
-    };
-
-    if (bookingId) {
-        query._id = { $ne: bookingId };
-    }
-
-    const existingBooking = await Booking.findOne(query);
-
-    return !existingBooking;
-}
-
-
 router.post("/bookings", async (req, res) => {
     try {
         const {
-            room,
-            customer,
-            checkIn,
-            checkOut,
-            guests
+            customerId,
+            roomId,
+            checkInDate,
+            checkOutDate,
+            numberOfGuests
         } = req.body;
 
-        const start = new Date(checkIn);
-        const end = new Date(checkOut);
+        if (
+            !customerId ||
+            !roomId ||
+            !checkInDate ||
+            !checkOutDate ||
+            numberOfGuests === undefined
+        ) {
+            return res.status(400).json({
+                message: "All fields are required"
+            });
+        }
 
         if (
-            !checkIn ||
-            !checkOut ||
-            Number.isNaN(start.getTime()) ||
-            Number.isNaN(end.getTime()) ||
+            !mongoose.Types.ObjectId.isValid(customerId) ||
+            !mongoose.Types.ObjectId.isValid(roomId)
+        ) {
+            return res.status(400).json({
+                message: "Invalid customer ID or room ID"
+            });
+        }
+
+        const start = new Date(checkInDate);
+        const end = new Date(checkOutDate);
+
+        if (
+            isNaN(start.getTime()) ||
+            isNaN(end.getTime()) ||
             end <= start
         ) {
             return res.status(400).json({
@@ -238,34 +292,39 @@ router.post("/bookings", async (req, res) => {
             });
         }
 
-        const roomData = await Room.findById(room);
-        const customerData = await Customer.findById(customer);
+        const customer = await Customer.findById(customerId);
+        const room = await Room.findById(roomId);
 
-        if (!roomData || !customerData) {
+        if (!customer || !room) {
             return res.status(404).json({
-                message: "Room or customer not found"
+                message: "Customer or Room not found"
             });
         }
 
-        if (roomData.status !== "Available") {
+        if (room.status !== "Available") {
             return res.status(400).json({
                 message: "Room is under maintenance"
             });
         }
 
-        if (!Number.isInteger(guests) || guests < 1 || guests > roomData.capacity) {
+        if (
+            !Number.isInteger(numberOfGuests) ||
+            numberOfGuests < 1 ||
+            numberOfGuests > room.capacity
+        ) {
             return res.status(400).json({
                 message: "Invalid number of guests"
             });
         }
 
-        const available = await checkAvailability(
-            room,
-            start,
-            end
-        );
+        const existingBooking = await Booking.findOne({
+            roomId: roomId,
+            bookingStatus: "Confirmed",
+            checkInDate: { $lt: end },
+            checkOutDate: { $gt: start }
+        });
 
-        if (!available) {
+        if (existingBooking) {
             return res.status(400).json({
                 message: "Room is already booked for these dates"
             });
@@ -273,15 +332,15 @@ router.post("/bookings", async (req, res) => {
 
         const nights = (end - start) / (1000 * 60 * 60 * 24);
 
-        const totalPrice = nights * roomData.pricePerNight;
+        const totalAmount = nights * room.pricePerNight;
 
         const booking = await Booking.create({
-            room,
-            customer,
-            checkIn: start,
-            checkOut: end,
-            guests,
-            totalPrice
+            customerId,
+            roomId,
+            checkInDate: start,
+            checkOutDate: end,
+            numberOfGuests,
+            totalAmount
         });
 
         res.status(201).json({
@@ -290,7 +349,9 @@ router.post("/bookings", async (req, res) => {
         });
 
     } catch (error) {
-        res.status(400).json({ error: error.message });
+        res.status(400).json({
+            error: error.message
+        });
     }
 });
 
@@ -298,21 +359,30 @@ router.post("/bookings", async (req, res) => {
 router.get("/bookings", async (req, res) => {
     try {
         const bookings = await Booking.find()
-            .populate("room")
-            .populate("customer");
+            .populate("customerId")
+            .populate("roomId");
 
         res.json(bookings);
+
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({
+            error: error.message
+        });
     }
 });
 
 
 router.get("/bookings/:id", async (req, res) => {
     try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({
+                message: "Invalid booking ID"
+            });
+        }
+
         const booking = await Booking.findById(req.params.id)
-            .populate("room")
-            .populate("customer");
+            .populate("customerId")
+            .populate("roomId");
 
         if (!booking) {
             return res.status(404).json({
@@ -321,14 +391,47 @@ router.get("/bookings/:id", async (req, res) => {
         }
 
         res.json(booking);
+
     } catch (error) {
-        res.status(400).json({ error: error.message });
+        res.status(400).json({
+            error: error.message
+        });
     }
 });
 
 
-router.put("/bookings/:id", async (req, res) => {
+router.get("/bookings/customer/:customerId", async (req, res) => {
     try {
+        const customerId = req.params.customerId;
+
+        if (!mongoose.Types.ObjectId.isValid(customerId)) {
+            return res.status(400).json({
+                message: "Invalid customer ID"
+            });
+        }
+
+        const bookings = await Booking.find({ customerId })
+            .populate("customerId")
+            .populate("roomId");
+
+        res.json(bookings);
+
+    } catch (error) {
+        res.status(400).json({
+            error: error.message
+        });
+    }
+});
+
+
+router.put("/bookings/:id/cancel", async (req, res) => {
+    try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({
+                message: "Invalid booking ID"
+            });
+        }
+
         const booking = await Booking.findById(req.params.id);
 
         if (!booking) {
@@ -337,101 +440,27 @@ router.put("/bookings/:id", async (req, res) => {
             });
         }
 
-        const roomId = req.body.room || booking.room;
-        const customerId = req.body.customer || booking.customer;
-
-        const start = new Date(req.body.checkIn || booking.checkIn);
-        const end = new Date(req.body.checkOut || booking.checkOut);
-
-        const guests = req.body.guests ?? booking.guests;
-        const status = req.body.status || booking.status;
-
-        if (
-            Number.isNaN(start.getTime()) ||
-            Number.isNaN(end.getTime()) ||
-            end <= start
-        ) {
+        if (booking.bookingStatus === "Cancelled") {
             return res.status(400).json({
-                message: "Invalid booking dates"
+                message: "Booking is already cancelled"
             });
         }
 
-        const roomData = await Room.findById(roomId);
-        const customerData = await Customer.findById(customerId);
-
-        if (!roomData || !customerData) {
-            return res.status(404).json({
-                message: "Room or customer not found"
-            });
-        }
-
-        if (status === "Confirmed") {
-            if (roomData.status !== "Available") {
-                return res.status(400).json({
-                    message: "Room is under maintenance"
-                });
-            }
-
-            if (!Number.isInteger(guests) || guests < 1 || guests > roomData.capacity) {
-                return res.status(400).json({
-                    message: "Invalid number of guests"
-                });
-            }
-
-            const available = await checkAvailability(
-                roomId,
-                start,
-                end,
-                booking._id
-            );
-
-            if (!available) {
-                return res.status(400).json({
-                    message: "Room is already booked for these dates"
-                });
-            }
-        }
-
-        const nights = (end - start) / (1000 * 60 * 60 * 24);
-
-        booking.room = roomId;
-        booking.customer = customerId;
-        booking.checkIn = start;
-        booking.checkOut = end;
-        booking.guests = guests;
-        booking.status = status;
-        booking.totalPrice = nights * roomData.pricePerNight;
+        booking.bookingStatus = "Cancelled";
 
         await booking.save();
 
         res.json({
-            message: "Booking updated successfully",
+            message: "Booking cancelled successfully",
             booking
         });
 
     } catch (error) {
-        res.status(400).json({ error: error.message });
-    }
-});
-
-
-router.delete("/bookings/:id", async (req, res) => {
-    try {
-        const booking = await Booking.findByIdAndDelete(req.params.id);
-
-        if (!booking) {
-            return res.status(404).json({
-                message: "Booking not found"
-            });
-        }
-
-        res.json({
-            message: "Booking deleted successfully"
+        res.status(400).json({
+            error: error.message
         });
-
-    } catch (error) {
-        res.status(400).json({ error: error.message });
     }
 });
+
 
 module.exports = router;
